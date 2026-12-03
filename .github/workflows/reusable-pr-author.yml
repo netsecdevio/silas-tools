@@ -7,6 +7,7 @@ on:
 
 permissions:
   pull-requests: write
+  issues: write
 
 jobs:
   assign:
@@ -90,7 +91,9 @@ jobs:
                       detail = ""
                       if hasattr(error, "read"):
                           try:
-                              detail = json.loads(error.read()).get("message", "")
+                              payload = json.loads(error.read())
+                              if isinstance(payload, dict) and isinstance(payload.get("message"), str):
+                                  detail = payload["message"]
                           except (ValueError, OSError):
                               pass
                       results.append((number, f"assignment failed ({status}; {stage}): {detail}"))

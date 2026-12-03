@@ -9,6 +9,7 @@ on:
 
 permissions:
   pull-requests: write
+  issues: write
 
 concurrency:
   group: pr-author-${{ github.event.pull_request.number || 'reconcile' }}
