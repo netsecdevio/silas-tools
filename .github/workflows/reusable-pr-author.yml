@@ -4,20 +4,23 @@ name: Reusable PR author assignment
 
 on:
   workflow_call:
+    secrets:
+      author-assignment-token:
+        description: Optional repository-scoped user token for assigning bot authors
+        required: false
 
 permissions:
   pull-requests: write
-  issues: write
 
 jobs:
   assign:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # No checkout, PR code, third-party action, PAT, or inherited secrets.
+      # No checkout, PR code, third-party action, or blanket secret inheritance.
       - name: Assign authors from GitHub metadata
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.author-assignment-token || github.token }}
         shell: python
         run: |
           """Assign open pull requests to their authors using trusted API metadata only."""
