@@ -66,6 +66,7 @@ jobs:
               results = []
               failures = []
               for number in dict.fromkeys(numbers):
+                  stage = "refresh PR"
                   try:
                       # Refresh metadata: the PR may have closed or been assigned since the event.
                       pr = request(base + f"/pulls/{number}")
@@ -77,6 +78,7 @@ jobs:
                           results.append((number, "author already assigned"))
                           continue
                       # Add, never replace: retain any manually assigned collaborators.
+                      stage = "assign author"
                       result = request(base + f"/issues/{number}/assignees", {"assignees": [author]})
                       if not any(a["login"].casefold() == author.casefold() for a in result["assignees"]):
                           raise RuntimeError("GitHub did not retain the requested author assignment")
@@ -85,7 +87,13 @@ jobs:
                       # Never print response bodies or credentials; keep processing other PRs.
                       failures.append(number)
                       status = getattr(error, "code", type(error).__name__)
-                      results.append((number, f"assignment failed ({status})"))
+                      detail = ""
+                      if hasattr(error, "read"):
+                          try:
+                              detail = json.loads(error.read()).get("message", "")
+                          except (ValueError, OSError):
+                              pass
+                      results.append((number, f"assignment failed ({status}; {stage}): {detail}"))
               return results, failures
 
 
