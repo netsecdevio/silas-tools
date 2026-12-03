@@ -17,3 +17,5 @@ concurrency:
 jobs:
   assign:
     uses: ./.github/workflows/reusable-pr-author.yml
+    secrets:
+      author-assignment-token: ${{ secrets.PR_AUTHOR_ASSIGNMENT_TOKEN }}

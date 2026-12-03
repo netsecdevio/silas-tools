@@ -4,6 +4,10 @@ name: Reusable PR author assignment
 
 on:
   workflow_call:
+    secrets:
+      author-assignment-token:
+        description: Optional repository-scoped user token for assigning bot authors
+        required: false
 
 permissions:
   pull-requests: write
@@ -13,18 +17,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # No checkout, PR code, third-party action, PAT, or inherited secrets.
+      # No checkout, PR code, third-party action, or blanket secret inheritance.
       - name: Assign authors from GitHub metadata
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.author-assignment-token || github.token }}
         shell: python
         run: |
           """Assign open pull requests to their authors using trusted API metadata only."""
           import json
           import os
           from pathlib import Path
-          from urllib.error import HTTPError
-          from urllib.parse import quote
           from urllib.request import Request, urlopen
 
 
@@ -68,6 +70,7 @@ jobs:
               results = []
               failures = []
               for number in dict.fromkeys(numbers):
+                  stage = "refresh PR"
                   try:
                       # Refresh metadata: the PR may have closed or been assigned since the event.
                       pr = request(base + f"/pulls/{number}")
@@ -78,14 +81,8 @@ jobs:
                       if any(a["login"].casefold() == author.casefold() for a in pr["assignees"]):
                           results.append((number, "author already assigned"))
                           continue
-                      try:
-                          request(base + f"/issues/{number}/assignees/" + quote(author, safe=""))
-                      except HTTPError as error:
-                          if error.code != 404:
-                              raise
-                          results.append((number, f"GitHub does not permit assigning author {author}"))
-                          continue
                       # Add, never replace: retain any manually assigned collaborators.
+                      stage = "assign author"
                       result = request(base + f"/issues/{number}/assignees", {"assignees": [author]})
                       if not any(a["login"].casefold() == author.casefold() for a in result["assignees"]):
                           raise RuntimeError("GitHub did not retain the requested author assignment")
@@ -94,7 +91,15 @@ jobs:
                       # Never print response bodies or credentials; keep processing other PRs.
                       failures.append(number)
                       status = getattr(error, "code", type(error).__name__)
-                      results.append((number, f"assignment failed ({status})"))
+                      detail = ""
+                      if hasattr(error, "read"):
+                          try:
+                              payload = json.loads(error.read())
+                              if isinstance(payload, dict) and isinstance(payload.get("message"), str):
+                                  detail = payload["message"]
+                          except (ValueError, OSError):
+                              pass
+                      results.append((number, f"assignment failed ({status}; {stage}): {detail}"))
               return results, failures
 
 
