@@ -23,8 +23,6 @@ jobs:
           import json
           import os
           from pathlib import Path
-          from urllib.error import HTTPError
-          from urllib.parse import quote
           from urllib.request import Request, urlopen
 
 
@@ -77,13 +75,6 @@ jobs:
                       author = pr["user"]["login"]
                       if any(a["login"].casefold() == author.casefold() for a in pr["assignees"]):
                           results.append((number, "author already assigned"))
-                          continue
-                      try:
-                          request(base + f"/issues/{number}/assignees/" + quote(author, safe=""))
-                      except HTTPError as error:
-                          if error.code != 404:
-                              raise
-                          results.append((number, f"GitHub does not permit assigning author {author}"))
                           continue
                       # Add, never replace: retain any manually assigned collaborators.
                       result = request(base + f"/issues/{number}/assignees", {"assignees": [author]})
